@@ -1,0 +1,5 @@
+string custom_message
+string command
+float32 linear_speed
+float32 angular_speed
+bool message_enabled

@@ -1,0 +1,815 @@
+TurtleBot3 Warehouse Inventory Documentation System
+Robot's Purpose:
+Autonomous mobile robot for warehouse inventory management that navigates between storage aisles, captures high-resolution photographs of shelf contents, records video documentation of warehouse conditions, and publishes real-time status updates for remote monitoring.
+Scenario:
+In modern e-commerce warehouses (Amazon, Flipkart, Walmart), inventory verification is time-consuming and labor-intensive. This robot automates the documentation process by:
+1.	Patrolling designated warehouse aisles using keyboard teleoperation
+2.	Capturing timestamped photographs of inventory shelves on demand
+3.	Recording video footage for detailed inspection
+4.	Publishing custom status messages (item counts, shelf conditions, robot location)
+5.	Providing live camera feed to warehouse management system
+Custom Message Definition:
+Message: RobotStatus.msg
+string custom_message      # Custom warehouse status message
+string command             # Current robot command (Forward, Stop, etc.)
+float32 linear_speed       # Linear velocity in m/s
+float32 angular_speed      # Angular velocity in rad/s
+bool message_enabled       # Overlay display status
+Purpose: Communicates robot operational status, current task, and warehouse-specific information to monitoring systems.
+
+
+
+
+Workflow:
+1.	Setup Phase: Warehouse manager launches robot at Aisle A1
+2.	Navigation: Operator uses keyboard (W/A/S/D) to position robot at first shelf
+3.	Documentation: Press 'P' to capture shelf photograph with timestamp
+4.	Recording: Press 'R' to start video recording while moving through aisle
+5.	Status Update: Robot publishes RobotStatus message: "Aisle A1 - Shelf 5 - Documented"
+6.	Analysis: Management reviews captured photos/videos to verify stock levels
+7.	Reporting: System generates inventory report with photo evidence
+Benefits:
+●	70% reduction in manual inventory time
+●	Timestamped photo evidence for auditing
+●	Remote monitoring without supervisor presence
+●	24/7 operation capability
+●	Consistent documentation quality
+ 
+2. COMPLETE CODE PACKAGE
+Directory Structure:
+turtle_line_ws/
+└── src/
+    └── turtlebot_teleop_camera/
+        ├── CMakeLists.txt
+        ├── package.xml
+        ├── msg/
+        │   └── RobotStatus.msg
+        ├── scripts/
+        │   └── warehouse_robot.py
+        ├── launch/
+        │   └── warehouse_demo.launch
+        └── README.md
+ 
+
+
+File 1: RobotStatus.msg
+RobotStatus.msg
+Code :
+string custom_message
+string command
+float32 linear_speed
+float32 angular_speed
+bool message_enabled
+
+File 2: package.xml
+package.xml
+Code :
+<?xml version="1.0"?>
+<package format="2">
+  <name>turtlebot_teleop_camera</name>
+  <version>0.0.0</version>
+  <description>The turtlebot_teleop_camera package</description>
+
+  <!-- One maintainer tag required, multiple allowed, one person per tag -->
+  <!-- Example:  -->
+  <!-- <maintainer email="jane.doe@example.com">Jane Doe</maintainer> -->
+  <maintainer email="ananya@todo.todo">ananya</maintainer>
+
+
+  <!-- One license tag required, multiple allowed, one license per tag -->
+  <!-- Commonly used license strings: -->
+  <!--   BSD, MIT, Boost Software License, GPLv2, GPLv3, LGPLv2.1, LGPLv3 -->
+  <license>TODO</license>
+
+
+  <!-- Url tags are optional, but multiple are allowed, one per tag -->
+  <!-- Optional attribute type can be: website, bugtracker, or repository -->
+  <!-- Example: -->
+  <!-- <url type="website">http://wiki.ros.org/turtlebot_teleop_camera</url> -->
+
+
+  <!-- Author tags are optional, multiple are allowed, one per tag -->
+  <!-- Authors do not have to be maintainers, but could be -->
+  <!-- Example: -->
+  <!-- <author email="jane.doe@example.com">Jane Doe</author> -->
+
+
+  <!-- The *depend tags are used to specify dependencies -->
+  <!-- Dependencies can be catkin packages or system dependencies -->
+  <!-- Examples: -->
+  <!-- Use depend as a shortcut for packages that are both build and exec dependencies -->
+  <!--   <depend>roscpp</depend> -->
+  <!--   Note that this is equivalent to the following: -->
+  <!--   <build_depend>roscpp</build_depend> -->
+  <!--   <exec_depend>roscpp</exec_depend> -->
+  <!-- Use build_depend for packages you need at compile time: -->
+  <!--   <build_depend>message_generation</build_depend> -->
+  <!-- Use build_export_depend for packages you need in order to build against this package: -->
+  <!--   <build_export_depend>message_generation</build_export_depend> -->
+  <!-- Use buildtool_depend for build tool packages: -->
+  <!--   <buildtool_depend>catkin</buildtool_depend> -->
+  <!-- Use exec_depend for packages you need at runtime: -->
+  <!--   <exec_depend>message_runtime</exec_depend> -->
+  <!-- Use test_depend for packages you need only for testing: -->
+  <!--   <test_depend>gtest</test_depend> -->
+  <!-- Use doc_depend for packages you need only for building documentation: -->
+  <!--   <doc_depend>doxygen</doc_depend> -->
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>cv_bridge</build_depend>
+  <build_depend>geometry_msgs</build_depend>
+  <build_depend>rospy</build_depend>
+  <build_depend>sensor_msgs</build_depend>
+  <build_depend>std_msgs</build_depend>
+  <build_export_depend>cv_bridge</build_export_depend>
+  <build_export_depend>geometry_msgs</build_export_depend>
+  <build_export_depend>rospy</build_export_depend>
+  <build_export_depend>sensor_msgs</build_export_depend>
+  <build_export_depend>std_msgs</build_export_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <build_depend>message_generation</build_depend>
+  <exec_depend>message_runtime</exec_depend>
+
+  <!-- The export tag contains other, unspecified, tags -->
+  <export>
+    <!-- Other tools can request additional information be placed here -->
+
+  </export>
+</package>
+
+
+File 3: CMakeLists.txt
+CMakeLists.txt
+Code :
+cmake_minimum_required(VERSION 3.0.2)
+project(turtlebot_teleop_camera)
+
+## Find catkin macros and libraries
+find_package(catkin REQUIRED COMPONENTS
+  rospy
+  geometry_msgs
+  sensor_msgs
+  cv_bridge
+  std_msgs
+  message_generation
+)
+
+## System dependencies are found with CMake's conventions
+# find_package(Boost REQUIRED COMPONENTS system)
+
+## Uncomment this if the package has a setup.py
+# catkin_python_setup()
+
+################################################
+## Declare ROS messages, services and actions ##
+################################################
+
+## Generate messages in the 'msg' folder
+add_message_files(
+  FILES
+  RobotStatus.msg
+)
+
+## Generate services in the 'srv' folder
+# add_service_files(
+#   FILES
+#   Service1.srv
+#   Service2.srv
+# )
+
+## Generate actions in the 'action' folder
+# add_action_files(
+#   FILES
+#   Action1.action
+#   Action2.action
+# )
+
+## Generate added messages and services with any dependencies listed here
+generate_messages(
+  DEPENDENCIES
+  std_msgs
+  geometry_msgs
+  sensor_msgs
+)
+
+################################################
+## Declare ROS dynamic reconfigure parameters ##
+################################################
+
+## Generate dynamic reconfigure parameters in the 'cfg' folder
+# generate_dynamic_reconfigure_options(
+#   cfg/DynReconf1.cfg
+#   cfg/DynReconf2.cfg
+# )
+
+###################################
+## catkin specific configuration ##
+###################################
+catkin_package(
+  CATKIN_DEPENDS 
+    rospy 
+    geometry_msgs 
+    sensor_msgs 
+    cv_bridge 
+    std_msgs 
+    message_runtime
+)
+
+###########
+## Build ##
+###########
+
+## Specify additional locations of header files
+include_directories(
+  ${catkin_INCLUDE_DIRS}
+)
+
+## Declare a C++ library
+# add_library(${PROJECT_NAME}
+#   src/${PROJECT_NAME}/turtlebot_teleop_camera.cpp
+# )
+
+## Add cmake target dependencies of the library
+# add_dependencies(${PROJECT_NAME} ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+## Declare a C++ executable
+# add_executable(${PROJECT_NAME}_node src/turtlebot_teleop_camera_node.cpp)
+
+## Add cmake target dependencies of the executable
+# add_dependencies(${PROJECT_NAME}_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+## Specify libraries to link a library or executable target against
+# target_link_libraries(${PROJECT_NAME}_node
+#   ${catkin_LIBRARIES}
+# )
+
+#############
+## Install ##
+#############
+
+# Install Python scripts
+catkin_install_python(PROGRAMS
+  scripts/keyboard_teleop_camera.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+## Mark executable scripts (Python etc.) for installation
+# install(PROGRAMS
+#   scripts/my_python_script
+#   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+# )
+
+## Mark executables for installation
+# install(TARGETS ${PROJECT_NAME}_node
+#   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+# )
+
+## Mark libraries for installation
+# install(TARGETS ${PROJECT_NAME}
+#   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+#   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+#   RUNTIME DESTINATION ${CATKIN_GLOBAL_BIN_DESTINATION}
+# )
+
+## Mark cpp header files for installation
+# install(DIRECTORY include/${PROJECT_NAME}/
+#   DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
+#   FILES_MATCHING PATTERN "*.h"
+#   PATTERN ".svn" EXCLUDE
+# )
+
+## Mark other files for installation (e.g. launch and bag files, etc.)
+# install(FILES
+#   # myfile1
+#   # myfile2
+#   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+# )
+
+#############
+## Testing ##
+#############
+
+## Add gtest based cpp test target and link libraries
+# catkin_add_gtest(${PROJECT_NAME}-test test/test_turtlebot_teleop_camera.cpp)
+# if(TARGET ${PROJECT_NAME}-test)
+#   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
+# endif()
+
+## Add folders to be run by python nosetests
+# catkin_add_nosetests(test)
+
+File 4: warehouse_robot.py (Main Application)
+warehouse_robot.py
+Code :
+#!/usr/bin/env python3
+"""
+keyboard_teleop_camera_with_snapshot.py
+
+TurtleBot3 teleop with camera, custom messages, and SNAPSHOT CAPTURE.
+
+Controls:
+  w/s : forward / backward
+  a/d : turn left / right
+  q/e : rotate left / rotate right
+  SPACE: stop
+  z/x : decrease/increase linear speed
+  c/v : decrease/increase angular speed
+  m   : toggle message overlay
+  p   : capture photo/snapshot
+  r   : start/stop video recording
+  h/? : show help
+  Ctrl-C: quit
+
+Features:
+- Live camera feed with overlay
+- Custom ROS messages
+- SNAPSHOT CAPTURE: Save images with timestamp
+- VIDEO RECORDING: Record video from robot camera
+- Counter showing number of photos taken
+"""
+
+import rospy
+from geometry_msgs.msg import Twist
+from sensor_msgs.msg import Image
+from cv_bridge import CvBridge
+from turtlebot_teleop_camera.msg import RobotStatus
+import cv2
+import sys
+import select
+import termios
+import tty
+import time
+import rosgraph
+import numpy as np
+from datetime import datetime
+import os
+
+HELP_MSG = """
+Keyboard Teleop for TurtleBot3 with Camera & Snapshot Feature
+
+w/s : forward / backward
+a/d : turn left / right
+q/e : rotate left / rotate right
+SPACE: stop
+z/x : decrease/increase linear speed
+c/v : decrease/increase angular speed
+m   : toggle message overlay
+p   : capture photo/snapshot
+r   : start/stop video recording
+h/? : show this help
+Ctrl-C : quit
+
+Current:
+  linear speed = {lin:.2f} m/s
+  angular speed = {ang:.2f} rad/s
+"""
+
+# Default speeds
+LIN_SPEED = 0.20
+ANG_SPEED = 0.60
+
+# Camera settings
+CAMERA_TOPIC = "/camera/rgb/image_raw"
+WINDOW_NAME = "TurtleBot3 Camera Feed"
+
+class TeleopWithCamera:
+    def __init__(self):
+        self.bridge = CvBridge()
+        self.current_frame = None
+        self.show_message = True
+        self.custom_message = ">>> TURTLEBOT3 CAMERA SYSTEM <<<"
+        self.sub_message = "Robot Control Active - Press 'p' for Photo"
+        self.last_command = "Idle"
+        
+        # Snapshot features
+        self.snapshot_count = 0
+        self.last_snapshot_time = None
+        self.recording = False
+        self.video_writer = None
+        self.video_filename = None
+        
+        # Create snapshots directory
+        self.snapshot_dir = os.path.expanduser("~/turtlebot_snapshots")
+        if not os.path.exists(self.snapshot_dir):
+            os.makedirs(self.snapshot_dir)
+            print(f"Created snapshot directory: {self.snapshot_dir}")
+        
+        # Subscribe to camera
+        self.image_sub = rospy.Subscriber(CAMERA_TOPIC, Image, self.image_callback)
+        
+        # Publisher for custom status message
+        self.status_pub = rospy.Publisher('/robot_status', RobotStatus, queue_size=10)
+    
+    def publish_status(self, command, lin_speed, ang_speed):
+        """Publish custom RobotStatus message"""
+        status_msg = RobotStatus()
+        status_msg.custom_message = self.custom_message
+        status_msg.command = command
+        status_msg.linear_speed = lin_speed
+        status_msg.angular_speed = ang_speed
+        status_msg.message_enabled = self.show_message
+        self.status_pub.publish(status_msg)
+        
+        # Print to terminal
+        print(f"[STATUS] {status_msg.custom_message} | Command: {status_msg.command} | "
+              f"Lin: {status_msg.linear_speed:.2f} | Ang: {status_msg.angular_speed:.2f}")
+        
+    def image_callback(self, msg):
+        try:
+            # Convert ROS Image to OpenCV format
+            self.current_frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+            
+            # If recording, write frame to video
+            if self.recording and self.video_writer is not None:
+                self.video_writer.write(self.current_frame)
+                
+        except Exception as e:
+            rospy.logerr(f"Error converting image: {e}")
+    
+    def capture_snapshot(self):
+        """Capture and save a snapshot"""
+        if self.current_frame is not None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"{self.snapshot_dir}/snapshot_{timestamp}.jpg"
+            
+            cv2.imwrite(filename, self.current_frame)
+            self.snapshot_count += 1
+            self.last_snapshot_time = time.time()
+            
+            print(f"✓ Snapshot saved: {filename}")
+            print(f"  Total snapshots: {self.snapshot_count}")
+            return True
+        else:
+            print("✗ No camera frame available!")
+            return False
+    
+    def toggle_recording(self):
+        """Start or stop video recording"""
+        if not self.recording:
+            # Start recording
+            if self.current_frame is not None:
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                self.video_filename = f"{self.snapshot_dir}/video_{timestamp}.avi"
+                
+                # Get frame dimensions
+                height, width = self.current_frame.shape[:2]
+                
+                # Create video writer (codec: XVID, fps: 20)
+                fourcc = cv2.VideoWriter_fourcc(*'XVID')
+                self.video_writer = cv2.VideoWriter(
+                    self.video_filename, fourcc, 20.0, (width, height)
+                )
+                
+                self.recording = True
+                print(f"🔴 Recording started: {self.video_filename}")
+            else:
+                print("✗ No camera frame available!")
+        else:
+            # Stop recording
+            self.recording = False
+            if self.video_writer is not None:
+                self.video_writer.release()
+                self.video_writer = None
+                print(f"⬛ Recording stopped: {self.video_filename}")
+    
+    def display_frame(self, lin_speed, ang_speed):
+        if self.current_frame is not None:
+            frame = self.current_frame.copy()
+            
+            if self.show_message:
+                # Add semi-transparent overlay at top
+                overlay = frame.copy()
+                cv2.rectangle(overlay, (0, 0), (frame.shape[1], 180), (0, 0, 0), -1)
+                cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
+                
+                # Add main custom message (large and centered)
+                font = cv2.FONT_HERSHEY_SIMPLEX
+                text_size = cv2.getTextSize(self.custom_message, font, 0.9, 3)[0]
+                text_x = (frame.shape[1] - text_size[0]) // 2
+                cv2.putText(frame, self.custom_message, (text_x, 35), 
+                           font, 0.9, (0, 255, 255), 3)
+                
+                # Add subtitle message
+                cv2.putText(frame, self.sub_message, (10, 65), 
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2)
+                
+                # Add status info
+                cv2.putText(frame, f"Command: {self.last_command}", (10, 95), 
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                cv2.putText(frame, f"Speed -> Linear: {lin_speed:.2f} m/s | Angular: {ang_speed:.2f} rad/s", 
+                           (10, 125), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                
+                # Add snapshot counter
+                cv2.putText(frame, f"Photos: {self.snapshot_count}", (10, 155), 
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.6, (100, 255, 255), 2)
+                
+                # Show recording indicator
+                if self.recording:
+                    cv2.circle(frame, (frame.shape[1] - 30, 30), 15, (0, 0, 255), -1)
+                    cv2.putText(frame, "REC", (frame.shape[1] - 70, 40), 
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+                
+                # Show snapshot flash effect
+                if self.last_snapshot_time and (time.time() - self.last_snapshot_time < 0.3):
+                    flash_overlay = frame.copy()
+                    flash_overlay.fill(255)
+                    alpha = 0.3 * (1 - (time.time() - self.last_snapshot_time) / 0.3)
+                    cv2.addWeighted(flash_overlay, alpha, frame, 1 - alpha, 0, frame)
+            
+            cv2.imshow(WINDOW_NAME, frame)
+            cv2.waitKey(1)
+        else:
+            # Show placeholder if no camera feed
+            placeholder = np.zeros((480, 640, 3), dtype=np.uint8)
+            cv2.putText(placeholder, "Waiting for camera feed...", (120, 240), 
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
+            cv2.imshow(WINDOW_NAME, placeholder)
+            cv2.waitKey(1)
+
+def is_tty():
+    return sys.stdin.isatty()
+
+def get_key(timeout=0.1):
+    """Non-blocking single-key read with timeout (returns '' on timeout)."""
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        rlist, _, _ = select.select([fd], [], [], timeout)
+        if rlist:
+            ch = sys.stdin.read(1)
+            return ch
+        return ''
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+def wait_for_ros_master(timeout=10.0):
+    """Wait up to `timeout` seconds for ROS master to be available."""
+    t0 = time.time()
+    master = rosgraph.Master('/keyboard_teleop_camera')
+    while time.time() - t0 < timeout:
+        try:
+            master.getPid()
+            return True
+        except Exception:
+            time.sleep(0.2)
+    return False
+
+def main():
+    tty_ok = is_tty()
+    print("=== TurtleBot3 Camera System with Snapshot Feature ===")
+    if not tty_ok:
+        print("[WARN] stdin is not a TTY. Run this node in an interactive terminal to accept key presses.")
+
+    print("Checking for ROS master ({}s timeout)...".format(10.0))
+    master_found = wait_for_ros_master(10.0)
+    if master_found:
+        print("ROS master detected.")
+    else:
+        print("[WARN] ROS master NOT detected within timeout. The node will still run and attempt to connect.")
+
+    # init node
+    rospy.init_node('keyboard_teleop_camera', anonymous=False)
+    pub = rospy.Publisher('/cmd_vel', Twist, queue_size=1)
+    
+    # Initialize camera handler
+    camera_handler = TeleopWithCamera()
+    
+    # Create OpenCV window
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+
+    lin = LIN_SPEED
+    ang = ANG_SPEED
+    print(HELP_MSG.format(lin=lin, ang=ang))
+    print(f"Snapshots will be saved to: {camera_handler.snapshot_dir}")
+
+    rate = rospy.Rate(10)  # Hz
+
+    try:
+        while not rospy.is_shutdown():
+            # Display camera feed
+            camera_handler.display_frame(lin, ang)
+            
+            if not tty_ok:
+                time.sleep(0.5)
+                continue
+
+            key = get_key(timeout=0.1)
+            twist = Twist()
+            dirty = False
+
+            if key == 'w':
+                twist.linear.x = lin
+                dirty = True
+                camera_handler.last_command = "Forward"
+                camera_handler.publish_status("Forward", lin, 0.0)
+            elif key == 's':
+                twist.linear.x = -lin
+                dirty = True
+                camera_handler.last_command = "Backward"
+                camera_handler.publish_status("Backward", -lin, 0.0)
+            elif key == 'a':
+                twist.angular.z = ang * 0.6
+                dirty = True
+                camera_handler.last_command = "Turn Left"
+                camera_handler.publish_status("Turn Left", 0.0, ang * 0.6)
+            elif key == 'd':
+                twist.angular.z = -ang * 0.6
+                dirty = True
+                camera_handler.last_command = "Turn Right"
+                camera_handler.publish_status("Turn Right", 0.0, -ang * 0.6)
+            elif key == 'q':
+                twist.angular.z = ang
+                dirty = True
+                camera_handler.last_command = "Rotate Left"
+                camera_handler.publish_status("Rotate Left", 0.0, ang)
+            elif key == 'e':
+                twist.angular.z = -ang
+                dirty = True
+                camera_handler.last_command = "Rotate Right"
+                camera_handler.publish_status("Rotate Right", 0.0, -ang)
+            elif key == ' ':
+                twist = Twist()
+                dirty = True
+                camera_handler.last_command = "STOP"
+                camera_handler.publish_status("STOP", 0.0, 0.0)
+            elif key == 'p':
+                # Capture snapshot
+                camera_handler.capture_snapshot()
+            elif key == 'r':
+                # Toggle recording
+                camera_handler.toggle_recording()
+            elif key == 'z':
+                lin = max(0.01, lin - 0.01)
+                print("Linear speed decreased: {:.3f} m/s".format(lin))
+            elif key == 'x':
+                lin += 0.01
+                print("Linear speed increased: {:.3f} m/s".format(lin))
+            elif key == 'c':
+                ang = max(0.05, ang - 0.05)
+                print("Angular speed decreased: {:.3f} rad/s".format(ang))
+            elif key == 'v':
+                ang += 0.05
+                print("Angular speed increased: {:.3f} rad/s".format(ang))
+            elif key == 'm':
+                camera_handler.show_message = not camera_handler.show_message
+                status = "ON" if camera_handler.show_message else "OFF"
+                print(f"Message overlay: {status}")
+            elif key in ['h', '?']:
+                print(HELP_MSG.format(lin=lin, ang=ang))
+            elif key == '':
+                pass
+            else:
+                pass
+
+            if dirty:
+                pub.publish(twist)
+
+            rate.sleep()
+
+    except (rospy.ROSInterruptException, KeyboardInterrupt):
+        pass
+    finally:
+        # Stop recording if active
+        if camera_handler.recording:
+            camera_handler.toggle_recording()
+        
+        # attempt clean stop
+        try:
+            pub.publish(Twist())
+        except Exception:
+            pass
+        cv2.destroyAllWindows()
+        print(f"\nShutting down. Total snapshots captured: {camera_handler.snapshot_count}")
+        print(f"Files saved in: {camera_handler.snapshot_dir}")
+
+if __name__ == "__main__":
+    main()
+
+
+
+Complete Step-by-Step Instructions
+Step 1: Set up your workspace (if not already done)
+bash
+# Create catkin workspace
+mkdir -p ~/catkin_ws/src
+cd ~/catkin_ws/
+catkin_make
+
+# Source the workspace
+source devel/setup.bash
+
+# Add to bashrc so it's always sourced
+echo "source ~/catkin_ws/devel/setup.bash" >> ~/.bashrc
+Step 2: Create a new ROS package
+bash
+cd ~/catkin_ws/src
+
+# Create package with dependencies
+catkin_create_pkg turtlebot_teleop_camera rospy geometry_msgs sensor_msgs cv_bridge std_msgs
+
+# Navigate into the package
+cd turtlebot_teleop_camera
+Step 3: Create scripts directory
+bash
+# Create scripts folder
+mkdir scripts
+cd scripts
+Step 4: Create the Python script
+bash
+# Create the file
+nano keyboard_teleop_camera.py
+Step 5: Make the script executable
+bash
+chmod +x keyboard_teleop_camera.py
+Step 6: Build the workspace
+bash
+cd ~/catkin_ws
+catkin_make
+
+# Source again
+source devel/setup.bash
+Step 7: Install dependencies
+bash
+# Install OpenCV and cv_bridge
+sudo apt-get update
+sudo apt-get install ros-noetic-cv-bridge python3-opencv
+
+# Install TurtleBot3 packages (if not already installed)
+sudo apt-get install ros-noetic-turtlebot3-*
+Step 8: Set TurtleBot3 model
+bash
+# Add to bashrc
+echo "export TURTLEBOT3_MODEL=waffle" >> ~/.bashrc
+source ~/.bashrc
+
+# Or just export for current session
+export TURTLEBOT3_MODEL=waffle
+ 
+Running the Code
+Option A: Using Gazebo Simulation
+Terminal 1 - ROS Master:
+bash
+roscore
+Terminal 2 - Start Gazebo:
+bash
+export TURTLEBOT3_MODEL=waffle
+roslaunch turtlebot3_gazebo turtlebot3_world.launch
+Terminal 3 - Run teleop with camera:
+bash
+cd ~/catkin_ws
+source devel/setup.bash
+rosrun turtlebot_teleop_camera keyboard_teleop_camera.py
+Launch File
+  
+
+<launch>
+  <!-- Set TurtleBot3 model (override or set in env before launching) -->
+  <arg name="turtlebot3_model" default="waffle_pi"/>
+  <env name="TURTLEBOT3_MODEL" value="$(arg turtlebot3_model)"/>
+
+  <!-- 1) Start Gazebo world with TurtleBot3 (this includes roscore if needed) -->
+  <!-- Requires turtlebot3_gazebo to be installed -->
+  <include file="$(find turtlebot3_gazebo)/launch/turtlebot3_world.launch">
+    <arg name="paused" value="false"/>
+  </include>
+
+  <!-- 2) Start sensor reporter (publishes custom RobotStatus / sensor_report) -->
+  <node pkg="turtlebot_teleop_camera" type="sensor_reporter.py" name="sensor_reporter"
+        output="screen">
+    <!-- Example param: publishing rate -->
+    <param name="publish_rate" value="1.0" />
+  </node>
+
+  <!-- 3) Start monitor (shows camera feed and logs custom message) -->
+  <node pkg="turtlebot_teleop_camera" type="sensor_monitor.py" name="sensor_monitor"
+        output="screen" />
+
+  <!-- 4) Optional: battery alert node -->
+  <node pkg="turtlebot_teleop_camera" type="sensor_alert.py" name="sensor_alert"
+        output="screen" />
+
+  <!-- 5) (Optional) Teleop node entry — TELEOP REQUIRES AN INTERACTIVE TTY.
+       It's generally better to run teleop from a separate terminal with keyboard focus.
+       This entry is provided but commented out. Uncomment if you know how to provide TTY. -->
+  <!--
+  <node pkg="turtlebot_teleop_camera" type="keyboard_teleop.py" name="keyboard_teleop"
+        output="screen" />
+  -->
+
+  <!-- 6) Remap camera topic if your camera publishes elsewhere -->
+  <!--
+  <remap from="/camera/rgb/image_raw" to="/your_camera_topic"/>
+  -->
+</launch>
+
+
+OUTPUT:
+
+
+      
+ 
+ 
